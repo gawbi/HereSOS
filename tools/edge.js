@@ -1,0 +1,23 @@
+const {chromium, devices} = require('playwright-core');
+const U = 'http://127.0.0.1:8011', T = process.env.MCP_TOKEN, S = process.argv[2], sleep = ms => new Promise(r => setTimeout(r, ms));
+const post = (p, b) => fetch(U + p, {method: 'POST', headers: {Authorization: 'Bearer ' + T, 'Content-Type': 'application/json'}, body: JSON.stringify(b || {})});
+(async () => {
+  const br = await chromium.launch({executablePath: '/usr/bin/google-chrome', headless: true});
+  const ctx = await br.newContext({...devices['iPhone 13']}); const p = await ctx.newPage();
+  const key = null;
+  await post('/close'); await p.goto(U + '/phone#k=' + (key ? key[1] : T)); await sleep(800);
+  const say = async t => console.log(t + ' → ' + await p.textContent('#out'));
+  await p.setInputFiles('#photo', S + '/7F_702.jpg'); await sleep(2500); await say('신고 전에 사진');
+  await p.tap('#cancel'); await sleep(800); await say('신고 전에 괜찮아요');
+  await p.tap('#help'); await sleep(800);
+  await p.setInputFiles('#photo', S + '/none_1.jpg'); await sleep(2500); await say('안 읽히는 사진');
+  await p.setInputFiles('#photo', S + '/none_2.jpg'); await sleep(2500); await say('화살표 안내판');
+  await p.setInputFiles('#photo', S + '/7F_702.jpg'); await sleep(2500); await say('7층 사진');
+  await p.setInputFiles('#photo', S + '/7F_702.jpg'); await sleep(2500); await say('같은 사진 또');
+  await p.setInputFiles('#photo', S + '/B2_1.jpg'); await sleep(2500); await say('다른 층 사진');
+  await p.setInputFiles('#photo', S + '/7F_702.jpg'); await sleep(2500); await say('충돌 뒤 사진');
+  await p.tap('#cancel'); await sleep(800); await say('신고 중 괜찮아요');
+  await p.tap('#help'); await sleep(800); await say('괜찮아요 뒤 다시 도와주세요');
+  await p.screenshot({path: process.argv[3]});
+  await post('/close'); await br.close();
+})();

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HereSOS 안경 화면</title>
+<!-- 안경(또는 안경을 대신하는 작은 창)에 띄우는 읽기 전용 화면. 검은 바탕은 안경에서 투명하게 보인다.
+     여는 법: /glasses#token=<MCP_TOKEN>. 누르는 것은 없고 /status만 읽는다. -->
+<style>
+html,body{margin:0;height:100%;background:#000;color:#3dff7a;font-family:"Noto Sans KR","Noto Sans CJK KR",system-ui,sans-serif}
+main{height:100%;display:flex;flex-direction:column;justify-content:center;gap:3vh;padding:6vh 7vw;box-sizing:border-box;text-align:center}
+#big{font-size:9vw;font-weight:700;line-height:1.25;margin:0}
+#sub{font-size:4.6vw;line-height:1.4;margin:0;min-height:1.4em}
+#talk{font-size:3.6vw;line-height:1.4;margin:0;opacity:.75;min-height:1.4em}
+#tag{position:fixed;left:0;right:0;top:2vh;font-size:2.6vw;opacity:.6;text-align:center}
+</style>
+<p id="tag">HereSOS</p>
+<main role="status" aria-live="polite">
+  <p id="big">연결 중…</p>
+  <p id="sub"></p>
+  <p id="talk"></p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let token = sessionStorage.getItem('heresos-token') || '';
+const m = location.hash.match(/token=([^&]+)/);
+if (m) { token = decodeURIComponent(m[1]); sessionStorage.setItem('heresos-token', token); history.replaceState(null, '', location.pathname); }
+const fname = f => f < 0 ? `지하 ${-f}층` : `${f}층`;
+let snap = null, offset = 0, dead = false;
+function render() {
+  if (dead) return;  // 열쇠가 틀렸다는 안내를 덮어쓰지 않는다
+  const c = snap && snap.case, loc = c && c.location, t = snap && snap.talk;
+  const where = loc && loc.floor ? fname(loc.floor) + (loc.by === 'operator' || c.stage === 'dispatched' ? '' : loc.doubt ? ' (확인 필요)' : ' (확인 전)') : '층 확인 중';
+  const left = c && c.stage === 'checking' ? Math.max(0, Math.ceil(snap.check_s - (Date.now() / 1000 + offset - c.started))) : 0;
+  const [big, sub] = !snap ? ['연결 중…', '']
+    : !c || c.stage === 'cancelled' ? ['대기 중', '도움이 필요하면 “도와줘”라고 말하세요']
+    : c.stage === 'checking' ? ['괜찮으세요?', `${left}초 뒤 담당 직원에게 알립니다 · 괜찮으면 “괜찮아”`]
+    : c.stage === 'waiting' ? ['직원에게 알렸습니다', `위치: ${where} · 주변에 알림 소리가 울립니다`]
+    : ['출동을 요청했습니다', `위치: ${where} · 움직이지 말고 기다리세요`];
+  $('big').textContent = big; $('sub').textContent = sub;
+  $('talk').textContent = t && t.agent ? t.agent : '';
+}
+setInterval(render, 500);  // 남은 초를 줄인다
+(async () => {
+  for (;;) {
+    try {
+      const r = await fetch('/status' + (snap ? '?since=' + snap.version : ''), {headers: {Authorization: 'Bearer ' + token, 'ngrok-skip-browser-warning': '1'}});
+      if (r.status === 401) { dead = true; $('big').textContent = '열쇠가 없습니다'; $('sub').textContent = '주소 끝에 #token=… 을 붙여 여세요'; return; }
+      snap = await r.json(); offset = snap.now - Date.now() / 1000;  // 기기 시계가 달라도 남은 초가 맞게
+      render();
+    } catch { await new Promise(r => setTimeout(r, 2000)); }
+  }
+})();
+</script>
+</html>

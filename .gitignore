@@ -1,0 +1,6 @@
+.env
+.venv/
+__pycache__/
+logs/
+node_modules/
+현장/

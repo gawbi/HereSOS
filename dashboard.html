@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HereSOS 관제 화면</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><!-- 글꼴 서버가 답하지 않아도 화면이 먼저 뜬다 -->
+<style>
+:root{color-scheme:dark;--bg:#0d1117;--panel:#161c25;--line:#283241;--ink:#eef1f5;--mute:#9aa6b6;--red:#ff4d3d;--ok:#5cc8ff;--hud:#3dff7e}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'IBM Plex Sans KR','Apple SD Gothic Neo',sans-serif;word-break:keep-all}
+main{max-width:1240px;margin:0 auto;padding:28px 24px 48px}
+header{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+h1{margin:0;font:700 34px/1.1 'Space Grotesk',sans-serif;letter-spacing:-.02em}
+.sub{color:var(--mute)}
+#snd{margin-left:auto}
+#snd[hidden]+.conn{margin-left:auto}
+.conn{font-size:14px;color:var(--mute)}
+.conn::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#556;margin-right:7px;vertical-align:1px}
+.conn.on::before{background:var(--hud);box-shadow:0 0 8px var(--hud)}
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;margin-top:20px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+.badge{display:inline-block;padding:5px 12px;border-radius:999px;font-weight:700;font-size:15px;background:#222b37;color:var(--mute)}
+.badge.checking{background:#3a2f12;color:#ffcf5c}
+.badge.waiting{background:var(--red);color:#fff;animation:pulse 1.2s infinite}
+.badge.dispatched{background:#123247;color:var(--ok)}
+.badge.cancelled{background:#1d3324;color:var(--hud)}
+@keyframes pulse{50%{opacity:.6}}
+@media(prefers-reduced-motion:reduce){.badge.waiting{animation:none}}
+.empty{color:var(--mute);padding:40px 0;text-align:center}
+dl{display:grid;grid-template-columns:96px 1fr;gap:8px 14px;margin:18px 0 0}
+dt{color:var(--mute)}
+dd{margin:0}
+.words{font-size:20px;font-weight:700;color:#ffd7d2}
+.talk{margin-top:16px;padding:12px 14px;border:1px dashed var(--line);border-radius:10px;font-size:15px}
+.talk b{color:var(--mute);font-weight:500;margin-right:6px}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:#1d2531;color:var(--ink);padding:11px 18px;font-weight:500}
+button.go{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.btn{cursor:pointer;border-radius:10px;border:1px solid var(--line);background:#1d2531;padding:11px 18px;font-weight:500}
+button:disabled{opacity:.35;cursor:default}
+.next:not(:disabled){box-shadow:0 0 0 3px var(--ok)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+.bld{display:flex;flex-direction:column-reverse;gap:5px;margin-top:6px}
+.bld button{padding:6px;border-radius:6px;border:0;background:#1d2531;color:var(--mute);text-align:center;font-size:14px;font-weight:400}
+.bld button:not(:disabled){color:var(--ink);box-shadow:inset 0 0 0 1px #3d4b5f;cursor:pointer}  /* 누를 수 있을 때는 단추로 보이게 */
+.bld button:not(:disabled):hover{background:#27344a}
+.bld button.hit{background:var(--red);color:#fff;font-weight:700;opacity:1}
+@media (max-height:720px){.bld{gap:3px}.bld button{padding:3px;font-size:13px}}  /* 낮은 노트북 화면에서도 지하 2층까지 한눈에 */
+.photo{position:relative;margin-top:16px;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.photo img{display:block;width:100%;height:auto}
+.how{margin:10px 0 0;font-size:14px;color:var(--mute)}
+.how b{color:var(--hud)}
+.photo span{position:absolute;left:8px;bottom:8px;background:rgba(13,17,23,.85);padding:2px 8px;border-radius:6px;font-size:13px}
+h2{margin:0 0 10px;font-size:17px}
+.demo{margin-top:18px}
+.demo p{margin:0 0 12px;color:var(--mute);font-size:14px}
+.demo .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input{font:inherit;background:#0f141b;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:220px}
+.err{color:#ffb3aa;font-size:14px;margin-top:10px;min-height:1em}
+.tokenbox{max-width:480px;margin:60px auto}
+.guide{margin-top:16px;padding:12px 20px;position:sticky;top:8px;z-index:5;box-shadow:0 8px 24px rgba(0,0,0,.45)}  /* 아래로 내려도 지금 할 일은 늘 보인다 */
+.guide .who{margin:0 0 12px;color:var(--mute);font-size:14px}
+.guide .who b{color:var(--ink)}
+.guide ol{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px;padding:0;list-style:none}
+.guide li{padding:5px 12px;border-radius:999px;background:#1d2531;color:var(--mute);font-size:14px}
+.guide li.now{background:var(--ok);color:#06202e;font-weight:700}
+.guide li.done{color:var(--hud)}
+.guide p.todo{margin:0;font-size:18px;font-weight:500}
+.guide p.todo b{color:var(--ok);margin-right:8px}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>HereSOS</h1>
+    <span class="sub">관제 화면 · <b style="color:var(--ink)">119 상담원</b>이 신고를 받고 출동을 정하는 화면 · <b style="color:#ffcf5c">시연용: 실제 119로 연결되지 않습니다</b></span>
+    <span class="sub" id="snd" style="font-size:14px">알림음을 켜려면 화면을 한 번 누르세요</span>
+    <span class="conn" id="conn">연결 안 됨</span>
+  </header>
+
+  <section class="panel tokenbox" id="tokenbox" hidden>
+    <h2>서버 토큰</h2>
+    <p class="sub">이 노트북의 <code>.env</code>에 있는 <code>MCP_TOKEN</code>. 이 브라우저 탭에만 저장됩니다.</p>
+    <div class="row" style="display:flex;gap:10px"><input id="tok" type="password" autocomplete="off" aria-label="서버 토큰"><button id="tokgo" type="button">연결</button></div>
+  </section>
+
+  <div id="app" hidden>
+    <section class="panel guide" aria-live="polite">
+      <ol id="steps"><li>1 신고 받기</li><li>2 층 확인</li><li>3 출동 요청</li><li>4 종료</li></ol>
+      <p class="todo"><b>지금 할 일</b><span id="todo"></span></p>
+    </section>
+    <div class="grid">
+      <section class="panel" aria-live="polite">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+          <span class="badge" id="badge">대기 중</span>
+          <span class="sub" id="elapsed"></span>
+        </div>
+        <div id="detail"><div class="empty">들어온 신고가 없습니다</div></div>
+        <div class="acts">
+          <button class="go" id="dispatch" type="button" disabled>119 출동 요청</button>
+          <button id="call" type="button" disabled>안경과 통화</button>
+          <button id="alarm" type="button" disabled>주변 알림 끄기</button>
+          <button id="close" type="button" disabled>신고 종료</button>
+        </div>
+        <div class="sub" id="callinfo" role="status" style="margin-top:10px;min-height:1.5em"></div>
+        <div class="err" id="err" role="alert"></div>
+      </section>
+
+      <section class="panel">
+        <h2 id="where">위치</h2>
+        <div style="display:grid;grid-template-columns:110px 1fr;gap:16px;align-items:start">
+          <div class="bld" id="bld"></div>
+          <div id="photo"><p class="sub">신고가 들어오면 안경 카메라 사진이 여기에 뜹니다.</p></div>
+        </div>
+        <p class="sub" id="aed" style="margin-top:10px" hidden></p>
+      </section>
+    </div>
+
+    <section class="panel demo">
+      <h2>시연 도구</h2>
+      <p>도움이 필요한 사람은 안경을 쓰고 있습니다. 시연에서는 휴대폰 화면이나 아래 버튼이 안경을 대신합니다. 안경 앱이 보낼 신호를 대신 보냅니다. 안경과 음성으로 연결되어 있으면 실제 대화로도 같은 일이 일어납니다.</p>
+      <div class="row">
+        <button id="fall" type="button">넘어짐 보내기 (안경 센서 대신)</button>
+        <input id="words" value="아파… 도와줘" aria-label="사용자가 한 말">
+        <button id="help" type="button">말 보내기 (음성 대신)</button>
+        <button id="sample" type="button">예시 사진 보내기</button>
+        <button id="phone" type="button" aria-expanded="false">휴대폰 연결 (QR)</button>
+        <label class="btn">사진 골라 보내기<input id="file" type="file" accept="image/*" hidden></label>
+      </div>
+      <div id="qr" hidden style="margin-top:16px;display:flex;gap:20px;align-items:center"></div>
+    </section>
+  </div>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const FLOORS_DEFAULT = 8;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const STAGE = {checking: '넘어짐 · 응답 확인 중', waiting: '상담원 확인 필요', dispatched: '출동 요청됨', cancelled: '본인이 취소함'};
+
+let token = sessionStorage.getItem('heresos-token') || '';
+const m = location.hash.match(/token=([^&]+)/);
+if (m) { token = decodeURIComponent(m[1]); sessionStorage.setItem('heresos-token', token); history.replaceState(null, '', location.pathname); }
+
+let pic = {n: 0, url: ''};
+let snap = null, offset = 0, lastStage = null;
+
+async function api(path, opts = {}) {
+  // 누른 요청은 20초까지만 기다린다. 답이 영영 안 오면 다른 버튼까지 모두 멈춘다(상태를 기다리는 요청은 원래 오래 기다린다)
+  const r = await fetch(path, {...opts, signal: opts.method ? AbortSignal.timeout(20000) : undefined, headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'}})
+    .catch(() => { throw new Error('서버에 닿지 못했습니다. 서버가 켜져 있는지 확인하세요'); });
+  if (r.status === 401) { askToken(); throw new Error('토큰이 맞지 않습니다'); }
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.detail || `서버 오류 (${r.status})`);
+  return body;
+}
+
+function askToken() { $('app').hidden = true; $('tokenbox').hidden = false; $('conn').className = 'conn'; $('conn').textContent = '연결 안 됨'; }
+
+// ---- 새 신고 알림음: 상담원이 화면을 누를 때까지 2초마다 "띵-동" ----
+let ac = null, acked = 0;
+function dingdong() {
+  const c = snap && snap.case;
+  if (!ac || !c || c.stage !== 'waiting' || acked === c.started) return;
+  [[880, 0], [660, .22]].forEach(([f, at]) => {
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
+    o.frequency.value = f; g.gain.setValueAtTime(.6, t); g.gain.exponentialRampToValueAtTime(.001, t + .4);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .4);
+  });
+}
+let tick = setInterval(dingdong, 2000);
+addEventListener('pointerdown', () => {  // 브라우저는 화면을 누르기 전에는 소리를 막는다
+  if (!ac) { ac = new AudioContext(); $('snd').hidden = true; return; }
+  if (ac.state !== 'running') ac.resume().catch(() => {});
+  const c = snap && snap.case;
+  if (c && c.stage === 'waiting') acked = c.started;
+});
+
+function render() {
+  const c = snap && snap.case;
+  if (pic.url && !(c && c.photo)) { URL.revokeObjectURL(pic.url); pic = {n: 0, url: ''}; }  // 신고가 끝나면 화면의 사진도 지운다
+  const stage = c ? c.stage : null;
+  $('badge').className = 'badge ' + (stage || '');
+  $('badge').textContent = stage ? STAGE[stage] : '대기 중';
+  $('dispatch').disabled = stage !== 'waiting';
+  $('close').disabled = !c;
+  const active = ['checking', 'waiting', 'dispatched'].includes(stage);
+  $('call').disabled = busy || !(rtc || (active && snap.glasses && !snap.call));
+  $('call').textContent = rtc ? '통화 끊기' : '안경과 통화';
+  if (!rtc && !busy) $('callinfo').textContent = !active ? '' : snap.call ? '다른 화면에서 통화 중입니다' : snap.glasses ? '안경이 연결되어 있어 바로 통화할 수 있습니다' : '안경이 음성으로 연결되면 통화할 수 있습니다';
+  if (rtc && !snap.call) hangup('통화가 끝났습니다', false);  // 신고 종료, 시간 초과, 안경이 나감
+  if (stage === 'waiting' && lastStage !== 'waiting') { dingdong(); clearInterval(tick); tick = setInterval(dingdong, 2000); }  // 첫 소리 뒤로 2초씩 맞춘다
+  lastStage = stage;
+  guide(c, stage);
+  $('fall').disabled = active;  // 신고 중에는 새 넘어짐을 받지 않는다
+  $('fall').title = active ? '진행 중인 신고를 “신고 종료”로 닫은 뒤에 누를 수 있습니다' : '';
+  $('alarm').disabled = !['waiting', 'dispatched'].includes(stage);
+  $('alarm').textContent = c && c.quiet ? '주변 알림 켜기' : snap && snap.alarm ? '주변 알림 끄기 (울리는 중)' : c && c.operator ? '주변 알림 끄기 (통화 중 쉼)' : '주변 알림 끄기';
+  $('alarm').title = snap && snap.alarm ? '휴대폰이 주변 사람에게 알리는 소리를 내고 있습니다' : c && c.operator ? '통화 중에는 쉽니다' : '';
+  const loc = c ? c.location : null, floors = loc ? loc.floors : FLOORS_DEFAULT;
+  const rows = Array.from({length: Math.max(floors, loc ? loc.floor : 0)}, (_, i) => i + 1);
+  for (let f = -1; f >= Math.min(-2, loc ? loc.floor : 0); f--) rows.unshift(f);  // 지하도 고를 수 있게 늘 보인다
+  // 상담원이 사진이나 통화로 알게 된 층을 눌러 직접 정한다
+  $('bld').innerHTML = rows.map(f => `<button type="button" data-f="${f}" ${active ? '' : 'disabled'} class="${loc && f === loc.floor ? 'hit' : ''}" aria-pressed="${!!(loc && f === loc.floor)}">${fname(f)}</button>`).join('');
+  // 사진에서 읽기만 한 층과 사람이 정한 층이 제목에서 같아 보이지 않게 한다
+  $('where').textContent = loc ? `${loc.building} ${loc.floor ? fname(loc.floor) : '· 층 확인 중'}${loc.spot ? ' · ' + loc.spot : ''}${loc.by === 'photo' ? (stage === 'dispatched' ? ' (사진에서 읽음)' : ' (사진에서 읽음 · 확인 전)') : loc.by === 'operator' ? ' (상담원이 정함)' : ''}${loc.road ? ' · 도로명판: ' + loc.road + ' (사진에서 읽음)' : ''}` : '위치';
+  // 신고가 있을 때만, 공공데이터에 등록된 가까운 자동심장충격기 자리를 보여 준다
+  const aeds = (snap && snap.aed) || [];  // 첫 상태를 받기 전에는 snap이 없다
+  $('aed').hidden = !(active && aeds.length);
+  $('aed').textContent = '가까운 자동심장충격기(공공데이터 등록 자리, 실제와 다를 수 있음): ' + (aeds.every(a => a.org === aeds[0].org) ? (aeds[0] || {org: ''}).org + ' — ' : '') + aeds.map(a => `${aeds.every(b => b.org === aeds[0].org) ? '' : a.org + ' '}${a.place}${a.m == null ? '' : '(약 ' + a.m + 'm)'}`).join(', ');
+  if (!c) {
+    $('detail').innerHTML = '<div class="empty">들어온 신고가 없습니다</div>';
+    $('photo').innerHTML = '<p class="sub">신고가 들어오면 안경 카메라 사진이 여기에 뜹니다.</p>';
+    return;
+  }
+  const t = snap.talk;
+  $('detail').innerHTML = `<dl>
+    <dt>종류</dt><dd>${c.kind === 'fall' ? '넘어짐 (움직임 신호)' : '도움 요청 (말)'}</dd>
+    <dt>상태</dt><dd>${esc(c.state)}</dd>
+    ${c.words ? `<dt>한 말</dt><dd class="words">"${esc(c.words)}"</dd>` : ''}
+    <dt>발생</dt><dd>${new Date(c.started * 1000).toLocaleTimeString('ko-KR')}</dd>
+    ${c.note ? `<dt>메모</dt><dd>${esc(c.note)}</dd>` : ''}
+  </dl>${t && (t.user || t.agent) ? `<div class="talk"><div><b>본인</b>${esc(t.user)}</div><div><b>AI</b>${esc(t.agent)}</div></div>` : ''}`;
+  drawPhoto(c);
+}
+
+// 상담원이 지금 무엇을 하면 되는지 한 줄로 알려 준다
+function guide(c, stage) {
+  const floor = c && c.location.floor;
+  const sure = c && /괜찮다/.test(c.note) && ['waiting', 'dispatched'].includes(stage);
+  const clash = c && c.location.by === 'clash';
+  const [n, text, next] = clash ? [1, c.location.how.replace(/\. 상담원이.*/, '') + '. 사진을 보거나 통화로 물어본 뒤, 오른쪽에서 맞는 층을 눌러 정하세요.' + (sure ? ' 본인은 괜찮다고 말했습니다. 확인되면 “신고 종료”를 누르세요.' : ''), '']
+    : sure ? [3, '본인이 괜찮다고 말했습니다. AI가 잘못 들었을 수 있으니 사진이나 통화로 확인하고, 정말 괜찮으면 “신고 종료”를 누르세요.', 'close']
+    : !c ? [0, '신고를 기다립니다. 시연: 휴대폰 화면에서 “아파요, 도와주세요”를 누르거나, 아래 시연 도구의 “말 보내기”를 누르세요.', 'help']
+    : stage === 'checking' ? [0, '넘어짐이 감지됐습니다. 본인이 대답하는지 10초 기다리는 중입니다. 답이 없으면 자동으로 넘어옵니다.', '']
+    : stage === 'waiting' && !floor ? [1, '신고가 들어왔습니다. 몇 층인지 사진으로 확인하세요. 시연: 휴대폰에서 “주변 사진 보내기”, 또는 아래 “예시 사진 보내기”. 이미 알면 오른쪽에서 층을 눌러 정할 수 있습니다.', 'sample']
+    // 가리키는 안내판일 수 있으면 '출동'으로 넘기지 않고 층 확인 단계에 둔다. 사람이 층을 눌러야 다음으로 간다(출동 버튼은 그대로 눌린다)
+    : stage === 'waiting' && c.location.doubt ? [1, `사진에서 ${fname(floor)}으로 읽었지만, 다른 곳을 가리키는 안내판일 수 있습니다. 사진을 보고 오른쪽에서 맞는 층을 눌러 정하세요. ${fname(floor)}이 맞으면 빨갛게 표시된 ${fname(floor)}을 한 번 눌러 확정하세요.`, '']
+    : stage === 'waiting' ? [2, `${c.location.by === 'operator' ? fname(floor) + '으로 정했습니다.' : '사진에서 ' + fname(floor) + '으로 읽었습니다. 사진을 보고 맞는지 확인하세요. 틀리면 오른쪽에서 층을 눌러 고치세요.'} 출동이 필요하면 “119 출동 요청”을 누르세요.${snap.glasses ? ' 먼저 “안경과 통화”로 직접 물어볼 수 있습니다.' : ''}`, 'dispatch']
+    : stage === 'dispatched' ? [3, '출동을 요청했습니다(시연이라 실제 119로 가지 않습니다). 처리가 끝나면 “신고 종료”를 눌러 닫으세요.', 'close']
+    : [3, '본인이 괜찮다고 해서 취소됐습니다. “신고 종료”를 눌러 닫으세요.', 'close'];
+  $('todo').textContent = text;
+  for (const id of ['help', 'sample', 'dispatch', 'close']) $(id).classList.toggle('next', id === next);  // 지금 누를 버튼에 테두리
+  [...$('steps').children].forEach((li, i) => { li.className = i === n ? 'now' : i < n ? 'done' : ''; });
+}
+
+function fname(f) { return f < 0 ? `지하 ${-f}층` : `${f}층`; }
+
+function drawPhoto(c) {
+  if (c.photo && c.photo !== pic.n) {
+    const n = c.photo;
+    URL.revokeObjectURL(pic.url); pic = {n, url: ''};
+    fetch('/photo', {headers: {Authorization: 'Bearer ' + token}}).then(r => r.ok ? r.blob() : Promise.reject())
+      .then(b => { if (pic.n === n) { pic.url = URL.createObjectURL(b); render(); } }).catch(() => { if (pic.n === n) pic.n = 0; });
+  }
+  $('photo').innerHTML = (c.photo && pic.url ? `<div class="photo" style="margin-top:6px"><img src="${pic.url}" alt="안경 카메라 사진"></div>` : '<p class="sub">안경 카메라 사진을 기다리는 중</p>')
+    + `<p class="how">위치 근거: <b${c.location.by === 'clash' || c.location.doubt ? ' style="color:#ffcf5c"' : ''}>${esc(c.location.how)}</b>${c.signs.length ? `<br>읽은 글자: ${esc(c.signs.join(', '))}` : ''}</p>`;
+}
+
+function clock() {
+  const c = snap && snap.case;
+  if (!c) { $('elapsed').textContent = ''; return; }
+  const now = Date.now() / 1000 - offset, sec = Math.max(0, Math.floor(now - c.started));
+  $('elapsed').textContent = c.stage === 'checking'
+    ? `${Math.max(0, Math.ceil(snap.check_s - (now - c.started)))}초 뒤 상담원에게 넘어감`
+    : `${sec}초 경과`;
+}
+
+async function poll() {
+  let since = '';
+  for (;;) {
+    try {
+      snap = await api('/status' + (since ? '?since=' + since : ''));
+      offset = Date.now() / 1000 - snap.now;
+      since = snap.version;
+      if ($('conn').className === 'conn') $('err').textContent = '';  // 끊겼다 다시 붙으면 "닿지 못했습니다"를 지운다
+      $('conn').className = 'conn on'; $('conn').textContent = '서버 연결됨';
+      render();
+    } catch (e) {
+      if (!token || $('app').hidden) return;
+      $('conn').className = 'conn'; $('conn').textContent = '다시 연결 중…';
+      await new Promise(r => setTimeout(r, 2000));
+    }
+  }
+}
+
+// ---- 상담원 통화: 안경과 같은 Agora 채널에 통화하는 동안만 들어간다(요금) ----
+const SDK = 'https://cdn.jsdelivr.net/npm/agora-rtc-sdk-ng@4.24.10/AgoraRTC_N-production.js';
+let rtc = null, mic = null, busy = false, gone = 0;
+
+function loadSdk() {
+  if (window.AgoraRTC) return Promise.resolve();
+  return new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = SDK; s.onload = ok; s.onerror = () => { s.remove(); no(new Error('Agora SDK를 내려받지 못했습니다')); };
+    document.head.append(s);
+  });
+}
+
+async function dial() {
+  busy = true; $('err').textContent = ''; $('callinfo').textContent = '연결 중…'; render();
+  let joined = false, client = null;
+  try {
+    await loadSdk();
+    mic = await AgoraRTC.createMicrophoneAudioTrack({AEC: true, ANS: true, AGC: true});  // 마이크가 안 되면 AI를 끄기 전에 멈춘다
+    const k = await api('/operator/join', {method: 'POST', body: '{}'});
+    joined = true;
+    client = AgoraRTC.createClient({mode: 'rtc', codec: 'vp8'});
+    client.on('user-published', async (user, type) => {
+      if (type !== 'audio') return;
+      await client.subscribe(user, type);
+      user.audioTrack.play();
+      $('callinfo').textContent = '통화 중 · 안경 소리가 들립니다';
+    });
+    client.on('user-left', () => {  // 안경은 말하는 상대가 바뀌면 1~2초 나갔다가 다시 들어온다. 그래도 안 오면 끊는다
+      clearTimeout(gone);
+      gone = setTimeout(() => { if (rtc === client && !client.remoteUsers.length) hangup('안경 연결이 끊겼습니다', true); }, 8000);
+    });
+    await client.join(k.app_id, k.channel, k.token, k.uid);
+    await client.publish(mic);
+    snap = await api('/status');  // 통화 중으로 바뀐 상태를 먼저 받는다
+    rtc = client;
+    if (!client.remoteUsers.some(u => u.hasAudio)) $('callinfo').textContent = '통화 중 · 안경 소리를 기다리는 중';
+  } catch (e) {
+    if (client) await client.leave().catch(() => {});
+    if (mic) { mic.close(); mic = null; }
+    if (joined) await leave();
+    $('err').textContent = '통화 연결 실패: ' + (e.code === 'PERMISSION_DENIED' ? '마이크 권한을 허용해 주세요' : e.message);
+  }
+  busy = false; render();
+}
+
+// 통화 끊기는 다른 요청이 처리 중이어도 꼭 보낸다. 빠지면 서버는 통화 중으로 남아 AI와 주변 알림이 쉰다
+const leave = () => api('/operator/leave', {method: 'POST', body: '{}'}).catch(e => { $('err').textContent = e.message; });
+async function hangup(why, tell) {
+  const client = rtc; rtc = null;
+  if (!client) return;
+  if (mic) { mic.close(); mic = null; }
+  await client.leave().catch(() => {});
+  if (tell) await leave();
+  render(); $('callinfo').textContent = why;
+}
+
+$('call').addEventListener('click', () => rtc ? hangup('통화를 끊었습니다', true) : dial());
+addEventListener('pagehide', () => {
+  if (rtc || busy) fetch('/operator/leave', {method: 'POST', keepalive: true, headers: {Authorization: 'Bearer ' + token}});
+});
+
+let acting = false;
+async function act(path, body) {
+  if (acting) return;  // 급하게 두 번 눌러도 한 번만 보낸다(두 번째가 오류 글을 띄웠다)
+  acting = true; $('err').textContent = '';
+  try { await api(path, {method: 'POST', body: JSON.stringify(body || {})}); } catch (e) { $('err').textContent = e.message; }
+  acting = false;
+}
+
+$('dispatch').addEventListener('click', () => act('/dispatch'));
+$('close').addEventListener('click', () => act('/close'));
+$('bld').addEventListener('click', e => { const f = e.target.dataset.f; if (f) act('/floor', {floor: +f}); });
+$('alarm').addEventListener('click', () => act('/alarm', {on: !!snap.case.quiet}));
+$('fall').addEventListener('click', () => act('/fall'));
+$('help').addEventListener('click', () => act('/help', {words: $('words').value}));
+$('phone').addEventListener('click', async () => {
+  const box = $('qr'), open = box.hidden;
+  $('err').textContent = '';
+  if (open) {
+    try {
+      const q = await api('/phone/qr');
+      if (q.local) box.innerHTML = `<p class="sub" style="margin:0;font-size:16px">지금은 이 노트북 안에서만 켜져 있어 휴대폰으로는 열 수 없습니다.<br><a href="${esc(q.local)}" target="_blank" rel="noopener" style="color:var(--ok);font-weight:700">이 노트북의 새 탭에서 휴대폰 화면 열기</a><br>실제 휴대폰으로 하려면 NO_TUNNEL 없이 <code>./run.sh</code>로 다시 켭니다.</p>`;
+      else box.innerHTML = `<img src="${esc(q.svg)}" alt="휴대폰 화면을 여는 QR" width="240" height="240" style="border-radius:12px"><p class="sub" style="margin:0;font-size:16px">휴대폰 카메라로 찍으세요.<br>처음에 ngrok 안내가 나오면 “Visit Site”를 누릅니다.<br>신고와 사진만 보낼 수 있고, 서버를 끄면 쓸 수 없습니다.<br>이 QR은 1분 뒤 스스로 닫힙니다. 찍었으면 버튼을 다시 눌러 닫으세요.</p>`;
+    }
+    catch (e) { $('err').textContent = e.message; return; }
+  }
+  box.hidden = !open; $('phone').setAttribute('aria-expanded', open);
+  // 프로젝터에 떠 있는 QR은 객석에서도 찍힌다. 닫는 것을 잊어도 1분 뒤 스스로 닫는다
+  clearTimeout(qrTimer);
+  if (open) qrTimer = setTimeout(() => { box.hidden = true; $('phone').setAttribute('aria-expanded', false); }, 60000);
+});
+let qrTimer;
+async function sendPhoto(blob) {
+  $('err').textContent = '';
+  try { await api('/photo', {method: 'POST', body: blob}); } catch (e) { $('err').textContent = e.message; }
+}
+$('sample').addEventListener('click', async () => sendPhoto(await (await fetch('/sample', {headers: {Authorization: 'Bearer ' + token}})).blob()));
+$('file').addEventListener('change', e => { if (e.target.files[0]) sendPhoto(e.target.files[0]); e.target.value = ''; });
+// 시연 도구는 화면 맨 아래에 있다. 누른 뒤에는 결과가 보이는 위쪽으로 올린다(작은 화면에서 신고 내용이 안내 줄에 가렸다)
+for (const id of ['fall', 'help', 'sample']) $(id).addEventListener('click', () => scrollTo({top: 0, behavior: 'smooth'}));
+$('file').addEventListener('change', () => scrollTo({top: 0, behavior: 'smooth'}));
+$('tokgo').addEventListener('click', () => { token = $('tok').value.trim(); sessionStorage.setItem('heresos-token', token); start(); });
+
+function start() { $('tokenbox').hidden = true; $('app').hidden = false; render(); poll(); }
+setInterval(clock, 250);
+token ? start() : askToken();
+}
+</script>
+</body>
+</html>
